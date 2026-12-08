@@ -1,0 +1,37 @@
+{
+  "machine": "AMD Ryzen Threadripper 7960X (24C/48T, Windows 11 x64)",
+  "cpu": "AMD Ryzen Threadripper 7960X 24C/48T",
+  "compiler": "Clang 22.0 (-O3 -std=c11, x86_64-pc-windows-msvc)",
+  "trials": 1000,
+  "orig_lhrs": {
+    "single_sign_uniform_m_verify_ok": 663,
+    "single_sign_low_weight_verify_ok": 0,
+    "combine_overlapping_pair_verify_ok": 0,
+    "zero_key_type1_m0_forgery_ok": 1000,
+    "reduction_c2_m0_sis_extracted": 0,
+    "cross_ring_zeropad_framing_ok": 1000,
+    "cross_ring_zeropad_deanonymized": 1000,
+    "thm11_line692_subring_crash": 1000,
+    "thm11_line665_case1_sim_verify_ok": 0,
+    "min_unstructured_sk_bytes_k10": 30470400,
+    "min_unstructured_pk_bytes_k10": 110400
+  },
+  "sf_lhrs": {
+    "single_sign_verify_ok": 1000,
+    "combine_verify_ok": 1000,
+    "zero_key_m0_forgery_accepted": 0,
+    "cross_ring_zeropad_accepted": 0,
+    "block_perm_forgery_accepted": 0,
+    "anon_hits": 524,
+    "anon_adv": 0.0240,
+    "avg_tries": 6.730,
+    "sign_l4_ms": 6.916810,
+    "combine_l4_ms": 0.179495,
+    "verify_l4_ms": 1.240478,
+    "sign_ms_l4_8_16_32": [6.093510, 9.006186, 12.973776, 22.308694],
+    "verify_ms_l4_8_16_32": [1.326888, 2.477340, 4.979060, 9.891013],
+    "sk_seed_bytes": 32,
+    "pk_seeded_bytes": 192000,
+    "sig_bytes_per_member": 37536
+  }
+}

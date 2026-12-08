@@ -1,0 +1,239 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage{newtxtext}
+\usepackage[vvarbb]{newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usetikzlibrary{positioning}
+\usetikzlibrary{calc}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\dbltopfraction}{0.88}
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\textfraction}{0.10}
+
+\definecolor{figBlue}{HTML}{0055B3}
+\definecolor{figAmber}{HTML}{B82514}
+\definecolor{figTeal}{HTML}{006B38}
+\definecolor{figNavy}{HTML}{003366}
+\definecolor{fillBlue}{HTML}{D9EAF9}
+\definecolor{fillAmber}{HTML}{FADBD2}
+\definecolor{fillTeal}{HTML}{D4EFE0}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+
+\newcommand{\LH}{\texorpdfstring{\textsf{LHRS}}{LHRS}}
+\newcommand{\SFLH}{\texorpdfstring{\textsf{SF-LHRS}}{SF-LHRS}}
+
+\begin{document}
+
+\title{[Preliminary Work] Characteristic-Carry Collapse, Forgery Cryptanalysis and Unbounded-Ring Module Repair of Lattice Linearly Homomorphic Ring Signatures}
+
+\author{Hao~Xu,~\IEEEmembership{Member,~IEEE}%
+\thanks{\textbf{Preliminary Working Draft (December 2026, not yet peer-reviewed).} H.~Xu is with the College of Electronic and Information Engineering, Tongji University, Shanghai, China (electronic mail \texttt{hxu@tongji.edu.cn}). \textbf{Disclaimer and Rights Statement.} This preliminary manuscript reports independent non-commercial academic research provided strictly ``AS IS'' without warranty of any kind. All external schemes analyzed in this preliminary manuscript remain the exclusive intellectual property and credit of their respective original authors. Companion preliminary verification artifacts are archived at \url{https://github.com/Tongji708A/verified-sf-lhrs}.}}
+
+\maketitle
+
+\begin{abstract}
+Linearly homomorphic ring signatures combine signer anonymity across spontaneous user rings with publicly verifiable linear aggregation over authenticated vectors. Guo et al.\ proposed \LH{} over unstructured $q$-ary lattices. They claimed complete proofs of correctness, full-key-exposure anonymity and insider-corruption unforgeability for ring sizes $\ell \le \mathcal{O}(\log n)$. We demonstrate polynomial-time breaks refuting correctness, unforgeability and the security reduction. First, \textsf{HR-Sign} decomposes binary messages $\mathbf{m} \in \mathbb{F}_2^k$ via $\mathbf{m} = \mathbf{u} \oplus \mathbf{v} \pmod{2}$ while \textsf{HR-Verify} sums syndromes modulo odd $q \ge (nk)^3$. Non-zero carry bits $u_j = v_j = 1$ inject $2\sum \boldsymbol{\alpha}_j \not\equiv \mathbf{0} \pmod{q}$, rejecting $100\%$ of low-weight single signatures and $100\%$ of overlapping \textsf{Combine} sums. Second, \textsf{HR-Verify} omits $\|\mathbf{e}\| > 0$ and accepts the zero-key Type-1 forgery $(\mathbf{m}^* = \mathbf{0}, \mathbf{e}^* = \mathbf{0})$ ($100\%$), while the reduction extracts $\mathbf{e}^* - \mathbf{h}^* = \mathbf{0}$ ($0\%$ SIS solutions). Third, hashing $\mathcal{H}(\tau \mid i)$ without $R_\ell$ lets any zero-key observer zero-pad valid signatures onto arbitrary super-rings ($100\%$ cross-ring framing and subring exposure). Fourth, Theorem~11 crashes on every proper subring query $R_{\mathbf{w}^*} \subsetneq R_{\mathbf{w}}$ ($100\%$). It also contains a Case-1 index mismatch ($0\%$ valid simulation) and requires $29.06\,\mathrm{MiB}$ secret keys per user. We construct \SFLH{} over $\mathcal{R}_q = \mathbb{Z}_{1073750017}[X]/(X^{256}+1)$ using base-$16$ Module-MP12 gadgets, sorted ring-bound hashing and split-box rejection ($\Delta_{\mathrm{TV}} = 0$). \SFLH{} removes the $\mathcal{O}(\log n)$ ring limit while shrinking secret keys $952\,200\times$ to $32\,\mathrm{B}$.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Cryptanalysis, formal verification, homomorphic signatures, lattice-based cryptography, Module-SIS, ring signatures.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+\begin{figure*}[!t]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw=figNavy, rounded corners=3pt, thick, align=center, minimum height=0.96cm, inner sep=4.2pt},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}
+]
+\node[font=\footnotesize\bfseries, text=figAmber] at (-4.50, 2.72) {(a) Five Structural Failures in \textsf{LHRS} (arXiv:2507.02281v4)};
+
+\node[box, fill=fillAmber, text width=4.38cm] (fspec) at (-6.95, 1.50) {$\mathbb{F}_2$ \textsf{Decompose} Modulo Odd $q$\\Unchecked $\mathbf{e}^*{=}\mathbf{0}$ \& Ring-Free $\mathcal{H}(\tau \mid i)$};
+\node[box, fill=fillAmber, text width=4.38cm] (fpat) at (-2.05, 1.50) {Theorem~11 Subring $R_{\mathbf{w}^*} \subsetneq R_{\mathbf{w}}$ Case~3\\$n{=}2760$ GPV Basis \& $\mathcal{O}(\log n)$ Limit};
+
+\node[box, fill=fillAmber, text width=4.38cm] (fbrkl) at (-6.95, -0.78) {$0\%$ Low-Weight \textsf{HR-Sign} \& \textsf{Combine}\\$100\%$ $0$-Key $\mathbf{m}^*{=}\mathbf{0}$ Type-1 Forgery\\$100\%$ Cross-Ring $0$-Pad Framing};
+\node[box, fill=fillAmber, text width=4.38cm] (fbrkr) at (-2.05, -0.78) {$100\%$ Subring Simulator Abort (Line~692)\\$0\%$ Case-1 Sim.\ Verify (Line~665)\\$29.06\,\mathrm{MiB}$ SK \& $\ell \le \mathcal{O}(\log n)$ Barrier};
+
+\draw[arr, figAmber] (fspec.south) -- node[left, font=\scriptsize] {ATK-1, 2, 3} (fbrkl.north);
+\draw[arr, figAmber] (fpat.south) -- node[right, font=\scriptsize] {ATK-4} (fbrkr.north);
+
+\node[font=\footnotesize\bfseries, text=figBlue] at (5.05, 2.72) {(b) Unbounded-Ring Module-MP12 Repair in \textsf{SF-LHRS}};
+
+\node[box, fill=fillBlue, text width=4.38cm] (pblind) at (2.60, 1.50) {$\mathbb{Z}_q$-Aligned Homomorphism ($q{=}2^{30}{+}2^{13}{+}1$)\\Ring-Bound $\mathcal{H}(\mathsf{sort}(R_\ell) \parallel \tau \parallel i)$};
+\node[box, fill=fillBlue, text width=4.38cm] (pmask) at (7.50, 1.50) {$32\,\mathrm{B}$-Seeded Base-$16$ Module-MP12\\Split-Box Rejection ($\Delta_{\mathrm{TV}}{=}0$ Exact)};
+
+\node[box, fill=fillTeal, text width=9.25cm] (pout) at (5.05, -0.78) {$1000/1000$ Single \& \textsf{Combine} Verify, $0/1000$ Forgery/Framing, $\mathsf{Adv}^{\mathrm{ANON}}{=}0.024$\\Unbounded $\ell \in \{4..32\}$ ($1.24\,\mathrm{ms}$ Verify @ $\ell{=}4$), $|sk| = 32\,\mathrm{B}$ ($952\,200\times$ Smaller), $28$ Lean~4 Proofs};
+
+\draw[arr, figBlue] (pblind.south) -- ($(pout.north)+(-2.45,0)$);
+\draw[arr, figBlue] (pmask.south) -- ($(pout.north)+(2.45,0)$);
+\draw[dashed, thick, gray!70] (0.28, -1.65) -- (0.28, 2.98);
+\end{tikzpicture}}
+\caption{Comparison between (a) the five algebraic and reduction failures in \LH{}~\cite{guo2025lhrs} and (b) our unbounded-ring Module-MP12 \SFLH{} construction.}
+\label{fig:arch}
+\end{figure*}
+
+Ring signatures enable spontaneous signer anonymity without group managers~\cite{rivest2001leak}. Linearly homomorphic signatures let untrusted aggregators compute authenticated linear combinations over tagged datasets~\cite{johnson2002homomorphic,boneh2011linearly,boneh2011homomorphic}. Combining both primitives yields linearly homomorphic ring signatures (LHRS) for anonymous network coding, federated learning auditing and confidential ballot tallying~\cite{choi2017linearly}.
+
+Choi and Kim~\cite{choi2017linearly} introduced lattice-based LHRS with heuristic security sketches. Guo et al.~\cite{guo2025lhrs} recently proposed \LH{} using unstructured Gentry--Peikert--Vaikuntanathan (GPV) trapdoors~\cite{gentry2008trapdoors,alwen2009generating} and extended lattice preimage sampling~\cite{wang2014ring}. \LH{} claims overwhelming correctness (Theorem~9) and unconditional full-key-exposure anonymity (Theorem~10). It also claims adaptive insider-corruption unforgeability under $\mathrm{SIS}$ for $\ell \le \mathcal{O}(\log n)$ (Theorem~11) while leaving $\ell = \mathrm{poly}(\lambda)$ open.
+
+We audit every algorithm and proof step of \LH{}~\cite{guo2025lhrs} and uncover five fatal failures (Fig.~\ref{fig:arch}). First, \textsf{HR-Sign} applies Boneh--Freeman's $\mathbb{F}_2$ decomposition $\mathbf{m} = \mathbf{u} \oplus \mathbf{v} \pmod{2}$~\cite{boneh2011linearly} but omits Boneh--Freeman's mod-$2$ intersection lattice, summing syndromes directly modulo odd $q$. Any overlapping bit $u_j = v_j = 1$ leaves residual carry $2\boldsymbol{\alpha}_j \not\equiv \mathbf{0} \pmod{q}$, rejecting $100\%$ of low-weight messages and $100\%$ of overlapping \textsf{Combine} sums. Second, \textsf{HR-Verify} omits $\|\mathbf{e}\| > 0$ while Definition~8 permits Type-1 forgery on $\mathbf{m}^* = \mathbf{0}$. A zero-key outsider outputs $\mathbf{e}^* = \mathbf{0}$ and wins with probability $1$, whereas the reduction extracts $\mathbf{e}^* - \mathbf{h}^* = \mathbf{0}$. Third, $\boldsymbol{\alpha}_i = \mathcal{H}(\tau \mid i)$ omits the ring $R_\ell$. Zero-padding a valid subring signature onto any super-ring $R^* \supsetneq R_1$ frames uninvolved members ($100\%$) and exposes $R_1$ via trailing zeros. Fourth, Theorem~11's simulator crashes on every proper subring query $R_{\mathbf{w}^*} \subsetneq R_{\mathbf{w}}$ (line~692) and fails verification in Case~1 (line~665). The proof also drops an $\ell!$ ordering factor (line~756) and forces $29.06\,\mathrm{MiB}$ secret keys per user.
+
+We construct \SFLH{} over $\mathcal{R}_q = \mathbb{Z}_q[X]/(X^{256}+1)$ ($q = 2^{30} + 2^{13} + 1$) to repair all five failures and solve the unbounded-ring open problem of~\cite{guo2025lhrs}. Binding $\mathsf{sort}(R_\ell)$ inside $\mathcal{H}(\mathsf{sort}(R_\ell) \parallel \tau \parallel i)$ lets a rerandomized Module-SIS reduction program every ring independently without $\binom{q_E}{\ell}$ subset guessing or subring aborts. Replacing unstructured GPV bases with $32\,\mathrm{B}$-seeded base-$16$ Module-MP12 gadgets~\cite{micciancio2012trapdoors} and split-box rejection~\cite{lyubashevsky2012lattice} yields exact $\Delta_{\mathrm{TV}} = 0$ anonymity and $952\,200\times$ smaller secret keys.
+
+Our main contributions are listed below.
+\begin{enumerate}
+\item \emph{Complete Cryptanalysis of \LH{}.} We prove and empirically verify characteristic-carry completeness failures, zero-key $\mathbf{m}^* = \mathbf{0}$ forgery, zero-key cross-ring framing and Theorem~11 reduction crashes ($1000/1000$ trials).
+\item \emph{Unbounded-Ring \SFLH{} Construction.} We design a characteristic-aligned Module-MP12 LHRS with exact $\Delta_{\mathrm{TV}} = 0$ split-box rejection, $149.8$-bit MLWE security, $173.4$-bit MSIS security and arbitrary polynomial ring scaling.
+\item \emph{C11 Benchmarks and Lean~4.31.0 Proofs.} We deliver native C11 benchmarks across $\ell \in \{4, 8, 16, 32\}$ ($1.24\,\mathrm{ms}$ verify at $\ell=4$) and twenty-eight zero-\texttt{sorry} Lean~4.31.0 theorems.
+\end{enumerate}
+
+\section{Review of \LH{}}
+\label{sec:review}
+
+Section~4.1 of~\cite{guo2025lhrs} fixes odd integer $k_0 = k/2$, $h = \lfloor n / (6 \log_2 q) \rfloor \ge k$, odd modulus $q \ge (nk)^3$ and $V = \sqrt{2nk\log_2 q}\log_2 n$. Tags lie in $\{0,1\}^n$, messages lie in $\mathcal{M} = \mathbb{F}_2^k$ and $\mathcal{H} : \{0,1\}^* \to \mathbb{Z}_q^h$ is a hash oracle.
+
+\begin{itemize}
+\item \textsf{Setup}$(1^\lambda, pp)$ (line~452). Run $\textsf{TrapGen}(q, h, n)$ for each user $s$ to output $pk_s = \mathbf{A}_s \in \mathbb{Z}_q^{h \times n}$ and $sk_s = \mathbf{T}_s \in \mathbb{Z}^{n \times n}$.
+\item \textsf{HR-Sign}$(pk_s, sk_s, R_\ell, \tau, \mathbf{m})$ (line~458). Form $\mathbf{A}_{R_\ell} = [\mathbf{A}_{i_1} \mid \dots \mid \mathbf{A}_{i_\ell}]$ with order tag $L_{R_\ell}$ and set $\boldsymbol{\alpha}_i = \mathcal{H}(\tau \mid i)$ for $i \in [k]$. Run $(\mathbf{u}, \mathbf{v}) \leftarrow \textsf{Decompose}(\mathbf{m})$ over $\mathbb{F}_2^k$ (Theorem~2, lines~185--199) where $\|\mathbf{u}\|_1 \in \{0, k_0-1\}$, $\|\mathbf{v}\|_1 \in \{0, k_0, k_0+1\}$ and $\mathbf{m} = \mathbf{u} \oplus \mathbf{v} \pmod{2}$. If $\mathbf{u} = \mathbf{0}$ or $\mathbf{v} = \mathbf{0}$, sample $\mathbf{e} \leftarrow \textsf{GenSamplePre}(\mathbf{A}_{R_\ell}, \mathbf{A}_s, \mathbf{T}_s, \sum_{j=1}^k m_j \boldsymbol{\alpha}_j, V)$. Otherwise sample preimages $\mathbf{e}(\mathbf{u})$ for $\sum u_j \boldsymbol{\alpha}_j$ and $\mathbf{e}(\mathbf{v})$ for $\sum v_j \boldsymbol{\alpha}_j$, then output $\sigma = (\mathbf{e}(\mathbf{u}) + \mathbf{e}(\mathbf{v}), L_{R_\ell})$.
+\item \textsf{Combine}$(R_\ell, \tau, \{(c_j, \sigma_j)\}_{j=1}^p)$ (line~483). For $p \le k_0$ and $c_j \in \mathbb{F}_2$, output $(\sum_{j=1}^p c_j \mathbf{e}_j, L_{R_\ell})$ for $\sum_{j=1}^p c_j \mathbf{m}_j \in \mathbb{F}_2^k$.
+\item \textsf{HR-Verify}$(R_\ell, \tau, \mathbf{m}, \sigma)$ (line~492). Set $\boldsymbol{\alpha}_i = \mathcal{H}(\tau \mid i)$ and $\mathbf{t} = \sum_{j=1}^k m_j \boldsymbol{\alpha}_j \bmod q$. Accept iff $\|\mathbf{e}\|_2 \le k V \sqrt{2k\ell n}$ and $\mathbf{A}_{R_\ell} \cdot \mathbf{e} \equiv \mathbf{t} \pmod{q}$.
+\end{itemize}
+
+\section{Cryptanalysis of \LH{}}
+\label{sec:attacks}
+
+\subsection{ATK-1 --- Carry Collapse}
+
+In Boneh--Freeman~\cite{boneh2011linearly}, binary linearity holds via the mod-$2$ coset of $\Lambda_q^\perp(\mathbf{A}) \cap \Lambda_2^{\mathbf{m}}(\mathbf{B})$. Guo et al.~\cite{guo2025lhrs} copied $\mathbb{F}_2$-\textsf{Decompose} while evaluating syndromes modulo odd $q$. Over $\mathbb{Z}$, binary vectors $\mathbf{u}, \mathbf{v} \in \{0,1\}^k$ satisfy $u_j + v_j = (u_j \oplus v_j) + 2 u_j v_j$.
+
+\begin{proposition}[Carry Falsification of Theorem~9]
+\label{prop:atk1}
+Let $I_{\mathrm{carry}} = \{j \in [k] : u_j = v_j = 1\}$. Whenever $\mathbf{u} \ne \mathbf{0}$ and $\mathbf{v} \ne \mathbf{0}$, \textsf{HR-Sign} outputs $\mathbf{e} = \mathbf{e}(\mathbf{u}) + \mathbf{e}(\mathbf{v})$ satisfying the congruence below.
+\begin{equation}
+\label{eq:carry}
+\mathbf{A}_{R_\ell}\mathbf{e} \equiv \sum_{j=1}^k m_j \boldsymbol{\alpha}_j + 2 \sum_{j \in I_{\mathrm{carry}}} \boldsymbol{\alpha}_j \pmod{q}.
+\end{equation}
+For every $\mathbf{m} \in \mathbb{F}_2^k \setminus \{\mathbf{0}\}$ with $\|\mathbf{m}\|_1 < 2k_0 - 1$ and $\|\mathbf{m}\|_1 \notin \{k_0-1, k_0, k_0+1\}$, $|I_{\mathrm{carry}}| = (\|\mathbf{u}\|_1 + \|\mathbf{v}\|_1 - \|\mathbf{m}\|_1)/2 \ge 1$. Because $\gcd(2, q) = 1$, $2\sum_{j \in I_{\mathrm{carry}}}\boldsymbol{\alpha}_j \not\equiv \mathbf{0} \pmod{q}$ with probability $1 - q^{-h}$, causing \textsf{HR-Verify} to reject. Likewise, \textsf{Combine} fails whenever $\mathbf{m}_1 \wedge \mathbf{m}_2 \ne \mathbf{0}$.
+\end{proposition}
+
+At $k = 10, k_0 = 5$, every low-weight vector ($1 \le \|\mathbf{m}\|_1 \le 3$) forces $|I_{\mathrm{carry}}| \ge 3$ and fails \textsf{HR-Verify} in $1000/1000$ trials ($0.0\%$). Overlapping \textsf{Combine} pairs also fail in $1000/1000$ trials.
+
+\subsection{ATK-2 --- Zero-Key Type-1 Forgery}
+
+\textsf{HR-Verify} (line~499) checks $\|\mathbf{e}\|_2 \le k V \sqrt{2k\ell n}$ without requiring $\mathbf{e} \ne \mathbf{0}$. Definition~8 (lines~418--424) allows Type-1 forgery ($\tau^* \ne \tau_{si}$) on $\mathbf{m}^* = \mathbf{0} \in \mathbb{F}_2^k$.
+
+\begin{proposition}[Universal Zero-Key Type-1 Forgery]
+\label{prop:atk2}
+With zero corruption queries and zero signing queries, outputting $(R^*, \tau^*, \mathbf{m}^* = \mathbf{0}, \sigma^* = (\mathbf{0}, L_{R^*}))$ on any uncorrupted ring $R^*$ satisfies $\|\mathbf{0}\|_2 = 0 \le k V \sqrt{2k\ell n}$ and $\mathbf{A}_{R^*}\mathbf{0} = \mathbf{0} = \mathbf{t}(\mathbf{0})$, winning Definition~8 with probability $1$. Furthermore, in Theorem~11 (lines~742--749), $\mathcal{C}_2$ computes $\mathbf{h}^* = \sum_{j=1}^k 0 \cdot \mathbf{h}_j^* = \mathbf{0}$ and $\mathbf{e}^* - \mathbf{h}^* = \mathbf{0}$, refuting line~749's claim $\Pr[\mathbf{e}^* = \mathbf{h}^*] \le 2^{-\omega(\log n)}$.
+\end{proposition}
+
+\subsection{ATK-3 --- Cross-Ring Zero-Padding Framing}
+
+Both \textsf{HR-Sign} (line~463) and \textsf{HR-Verify} (line~496) compute $\boldsymbol{\alpha}_i = \mathcal{H}(\tau \mid i)$ without binding $R_\ell$ or $L_{R_\ell}$. Given any valid signature $\sigma_1 = (\mathbf{e}_1, L_{R_1})$ on non-zero $\mathbf{m}_1 \in \mathcal{X}$ for subring $R_1$, any zero-key attacker pads zeros $\mathbf{e}^* = [\mathbf{e}_1^\top \mid \mathbf{0}^\top]^\top \in \mathbb{Z}^{\ell^* n}$ for any super-ring $R^* \supsetneq R_1$. Then $\mathbf{A}_{R^*}\mathbf{e}^* = \mathbf{A}_{R_1}\mathbf{e}_1 \equiv \mathbf{t} \pmod{q}$ and $\|\mathbf{e}^*\|_2 = \|\mathbf{e}_1\|_2 < k V \sqrt{2k\ell^* n}$, framing arbitrary uninvolved users ($1000/1000$ trials) while trailing zero blocks immediately expose $R_1 \subsetneq R^*$ ($1000/1000$). Permuting block segments of $\mathbf{e}$ similarly forges valid signatures for every permuted order $L'_{R^*}$.
+
+\subsection{ATK-4 --- Theorem~11 Subring Crash and Megabyte Keys}
+
+Theorem~11's proof exhibits three further structural breakdowns. First, in Case~3 (lines~690--693, $R_{\mathbf{w}^*} \ne R_{\mathbf{w}}$ and $s \in \mathbf{w}$), $\mathcal{C}_2$ searches for a user $s^* \in R_{\mathbf{w}^*}$ with $s^* \notin \mathbf{w}$. Whenever $\mathcal{A}_2$ queries any proper subring $R_{\mathbf{w}^*} \subsetneq R_{\mathbf{w}}$, $R_{\mathbf{w}^*} \setminus \mathbf{w} = \emptyset$ and $\mathcal{C}_2$ aborts with probability $1$ ($1000/1000$). Second, Case~1 (lines~665--667) writes $\sum_{p=1}^k u_{si}^{(jp)}\mathbf{h}_{si}^{(j)}$ with fixed index $j$ instead of $p$, yielding $0/1000$ valid simulated signatures. Third, guessing ordered $\mathbf{w} \in [q_E]^\ell$ loses $\ell!\binom{q_E}{\ell}$ rather than $2q_E\binom{q_E}{q_E/2}$ (line~756), while $h = \lfloor n/(6\log_2 q)\rfloor \ge 10$ and $q \ge (10n)^3$ force $n \ge 2760$ and $|sk_s| = 4n^2 = 30\,470\,400\,\mathrm{B}$ ($29.06\,\mathrm{MiB}$).
+
+\section{Repaired Construction --- \SFLH{}}
+\label{sec:repair}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig_sf_lhrs_eval.pdf}
+\caption{Empirical C11 evaluation across $1000$ randomized trials and ring sizes $\ell \in \{4, 8, 16, 32\}$ on an x86-64 workstation (AMD Ryzen Threadripper 7960X, Clang~22 \texttt{-O3 -std=c11}) comparing \LH{}~\cite{guo2025lhrs} against \SFLH{}.}
+\label{fig:eval}
+\end{figure*}
+
+\subsection{Architecture and Unbounded-Ring Reduction Design}
+
+\SFLH{} operates over $\mathcal{R}_q = \mathbb{Z}_q[X]/(X^{256}+1)$ with $30$-bit Solinas prime $q = 2^{30} + 2^{13} + 1 = 1\,073\,750\,017$ ($512 \mid q-1$, primitive root $\zeta = 10\,314\,658$). We introduce four architectural upgrades.
+\begin{enumerate}
+\item \emph{Characteristic-Aligned $\mathbb{Z}_q^k$ Homomorphism.} Messages $\mathbf{m} \in [-B_m, B_m]^k \subset \mathbb{Z}_q^k \setminus \{\mathbf{0}\}$ and weights $c_j \in [-1,1]$ combine natively over $\mathbb{Z}_q$ without $\mathbb{F}_2$ decomposition, supporting $k_0 = 7$ exact homomorphic additions with a $9.14\times$ wrap-free MSIS margin.
+\item \emph{Sorted Ring-Bound Hashing.} Sorting member identifiers into $\mathsf{sort}(R_\ell)$ and setting $\boldsymbol{\alpha}_i = \mathcal{H}(\mathsf{sort}(R_\ell) \parallel \tau \parallel i) \in \mathcal{R}_q^5$ blocks cross-ring zero-padding and lets the ROM reduction program every subring or super-ring independently, removing the $\ell \le \mathcal{O}(\log n)$ barrier.
+\item \emph{Seeded Base-$16$ Module-MP12 Keys.} Setting $k_{\mathrm{sis}} = 5$, $\bar{m} = 11$, $\eta = 2$ and $8$-digit balanced base-$16$ gadget $\mathbf{G} = \mathbf{I}_5 \otimes (1, 16, \dots, 16^7) \in \mathcal{R}_q^{5 \times 40}$ ($8 \cdot \frac{16^8-1}{15} = 2.29 \times 10^9 > q$) compresses $sk_s$ to a $32\,\mathrm{B}$ seed ($149.8$-bit MLWE, $173.4$-bit MSIS).
+\item \emph{Exact $\Delta_{\mathrm{TV}} = 0$ Split-Box Rejection.} Conditioning on $\|\mathbf{R}_s \mathbf{u}\|_\infty \le 2800$, $\|\mathbf{u}\|_\infty \le 8$ and split-box bounds $B_1 = 2^{22} - 2800 = 4\,191\,504$ and $B_2 = 2^{22} - 8 = 4\,194\,296$ makes the output uniform on the bounded coset independent of signer $s$.
+\end{enumerate}
+
+\subsection{Protocol Algorithms}
+
+\textbf{1) \textsf{SF-KeyGen}$(pp, \mathsf{uid}_s)$.} Sample $32\,\mathrm{B}$ $\mathsf{seed}_s$, expand $\bar{\mathbf{A}}_s \leftarrow \mathcal{R}_q^{5 \times 11}$ and $\mathbf{R}_s \leftarrow [-\eta,\eta]_n^{11 \times 40}$, and publish $pk_s = (\mathsf{uid}_s, \mathbf{A}_s = [\bar{\mathbf{A}}_s \mid \mathbf{G} - \bar{\mathbf{A}}_s \mathbf{R}_s] \in \mathcal{R}_q^{5 \times 51})$ with $sk_s = \mathsf{seed}_s$.
+
+\textbf{2) \textsf{SF-HR-Sign}$(sk_s, R_\ell, \tau, \mathbf{m})$.} Reject if $\mathbf{m} \equiv \mathbf{0} \pmod{q}$. Order $R_\ell$ in sorted $\mathsf{uid}$ order and compute $\mathbf{t} = \sum_{i=1}^k m_i \mathcal{H}(\mathsf{sort}(R_\ell) \parallel \tau \parallel i) \bmod q \in \mathcal{R}_q^5$. For each $r \in R_\ell \setminus \{s\}$, sample $\mathbf{e}_r \leftarrow [-B_1, B_1]_n^{11} \times [-B_2, B_2]_n^{40}$. Repeat the mask loop below until accepted.
+\begin{align}
+\mathbf{p}_s &\leftarrow [-B_{\mathrm{mask}}, B_{\mathrm{mask}}]_n^{51}, \nonumber\\
+\mathbf{w} &= \mathbf{t} - \sum_{r \ne s}\mathbf{A}_r\mathbf{e}_r - \mathbf{A}_s\mathbf{p}_s \bmod q, \nonumber\\
+\mathbf{u} &= \mathsf{Decomp}_{16}(\mathbf{w}), \;\; \boldsymbol{\delta}_s = [\mathbf{R}_s^\top\mathbf{u}^\top \mid \mathbf{u}^\top]^\top, \;\; \mathbf{e}_s = \mathbf{p}_s + \boldsymbol{\delta}_s. \label{eq:sfsign}
+\end{align}
+Restart if $\|\mathbf{R}_s \mathbf{u}\|_\infty > 2800$, $\|\mathbf{e}_{s,0..10}\|_\infty > B_1$ or $\|\mathbf{e}_{s,11..50}\|_\infty > B_2$. Output $\sigma = (\mathbf{e}_1, \dots, \mathbf{e}_\ell)$.
+
+\textbf{3) \textsf{SF-Combine} and \textsf{SF-HR-Verify}.} Given $p \le k_0 = 7$ tuples $(c_j, \sigma_j)$ with $c_j \in [-1,1]$, \textsf{SF-Combine} outputs $\mathbf{e}_{\mathrm{comb}} = \sum_{j=1}^p c_j \mathbf{e}^{(j)}$ for $\mathbf{m}_{\mathrm{comb}} = \sum_{j=1}^p c_j \mathbf{m}^{(j)} \bmod q$. \textsf{SF-HR-Verify}$(R_\ell, \tau, \mathbf{m}, \sigma, p)$ checks $\mathbf{m} \not\equiv \mathbf{0} \pmod{q}$, $\sigma \ne \mathbf{0}$, $1 \le p \le 7$, $\|\mathbf{e}_{r,0..10}\|_\infty \le p B_1$, $\|\mathbf{e}_{r,11..50}\|_\infty \le p B_2$ for all $r \in [\ell]$ and $\sum_{r=1}^\ell \mathbf{A}_r \mathbf{e}_r \equiv \sum_{i=1}^k m_i \mathcal{H}(\mathsf{sort}(R_\ell) \parallel \tau \parallel i) \pmod{q}$.
+
+\begin{theorem}[Completeness, Exact $\Delta_{\mathrm{TV}} = 0$ Anonymity and Unbounded-Ring Unforgeability]
+\label{thm:main}
+For any polynomial ring size $\ell = \mathrm{poly}(\lambda)$ over $\mathcal{R}_{1073750017}$, \SFLH{} satisfies three properties.
+\begin{enumerate}
+\item \emph{Exact Homomorphic Completeness.} Because $\mathbf{A}_s \boldsymbol{\delta}_s = \mathbf{G}\mathbf{u} \equiv \mathbf{w} \pmod{q}$, every accepted signature satisfies $\sum_r \mathbf{A}_r \mathbf{e}_r \equiv \mathbf{t} \pmod{q}$ and every $p$-way combination ($p \le 7$) satisfies $\sum_r \mathbf{A}_r \mathbf{e}_{\mathrm{comb},r} \equiv \mathbf{t}(\mathbf{m}_{\mathrm{comb}}) \pmod{q}$ with zero carry error.
+\item \emph{Unconditional Full-Key-Exposure Anonymity ($\Delta_{\mathrm{TV}} = 0$).} Let $S_{\mathrm{good}}(\mathbf{R}_s) = \{\mathbf{w} \in \mathcal{R}_q^5 : \|\mathbf{R}_s \mathsf{Decomp}_{16}(\mathbf{w})\|_\infty \le 2800\}$. For every bounded coset vector $\mathbf{e}^*$, the map $\mathbf{w} \mapsto \mathbf{p}_s = \mathbf{e}^*_s - \boldsymbol{\delta}_s(\mathbf{w})$ is a bijection from $S_{\mathrm{good}}(\mathbf{R}_s)$ onto accepted signer masks yielding $\mathbf{e}^*_s$. Thus $|S_{\mathrm{good}}(\mathbf{R}_s)|$ cancels upon conditioning and $\Delta_{\mathrm{TV}}(\textsf{Sign}(s_0), \textsf{Sign}(s_1)) = 0$ even given all $(\mathbf{R}_1, \dots, \mathbf{R}_\ell)$.
+\item \emph{Unbounded-Ring Unforgeability.} Rerandomizing uncorrupted keys via $\mathbf{A}_i = \mathbf{A}_{\mathrm{sis}}\mathbf{U}_i$ and programming $\mathcal{H}(\mathsf{sort}(R') \parallel \tau \parallel i) = \mathbf{A}_{R'}\mathbf{h}_{R',\tau,i}$ simulates all rings (including subrings $R' \subsetneq R^*$) without $\binom{q_E}{\ell}$ guessing loss, reducing Type-1 and Type-2 forgeries to $\mathrm{MSIS}_{5,51,B_{\mathrm{sis}}}$ at $B_{\mathrm{sis}} = 58\,720\,144 < (q-1)/2$ ($173.4$ Core-SVP bits).
+\end{enumerate}
+\end{theorem}
+
+\section{Formal Verification and C11 Evaluation}
+\label{sec:eval}
+
+\begin{table}[!t]
+\caption{Comparison of \LH{}~\cite{guo2025lhrs} and \SFLH{} ($1000$ C11 Trials)}
+\label{tab:comp}
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Metric / Property & \LH{}~\cite{guo2025lhrs} & \SFLH{} (Ours) \\
+\midrule
+Secret Key $|sk_s|$ & $30\,470\,400\,\mathrm{B}$ ($29.06\,\mathrm{MiB}$) & $\mathbf{32\,\mathrm{B}}$ ($952\,200\times$ smaller) \\
+Supported Ring Size $\ell$ & $\ell \le \mathcal{O}(\log n)$ & \textbf{Arbitrary} $\mathrm{poly}(\lambda)$ ($\ell=4..32$ tested) \\
+Low-Weight \textsf{Sign} Verify & $0 / 1000$ ($0.0\%$) & $\mathbf{1000 / 1000}$ ($\mathbf{100.0\%}$) \\
+Overlapping \textsf{Combine} Verify & $0 / 1000$ ($0.0\%$) & $\mathbf{1000 / 1000}$ ($\mathbf{100.0\%}$) \\
+$0$-Key $\mathbf{m}^* = \mathbf{0}$ Type-1 Forgery & Broken ($1000 / 1000$) & $\mathbf{0 / 1000}$ ($\mathbf{0.0\%}$) \\
+Cross-Ring $0$-Pad Framing & Broken ($1000 / 1000$) & $\mathbf{0 / 1000}$ ($\mathbf{0.0\%}$) \\
+Subring Reduction Crash & Crashes ($1000 / 1000$) & $\mathbf{0\%}$ (ring-keyed RO) \\
+Full-Key Anon.\ $\mathsf{Adv}^{\mathrm{ANON}}$ & Trailing-$0$ leak ($1.000$) & $\mathbf{0.024}$ ($\Delta_{\mathrm{TV}} = 0$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Machine-Checked Lean~4.31.0 Proofs.} We formalized twenty-eight theorems across four modules in Lean~4.31.0~\cite{moura2021lean4} (\texttt{VerifiedSFLHRS}). Module~1 proves $256$-point Solinas NTT root congruence ($10314658^{256} \equiv -1 \pmod{1073750017}$). It also proves forced carry overlap in Boneh--Freeman decomposition and syndrome mismatch modulo any odd $q$. Module~2 proves zero-key $(\mathbf{m}^*=\mathbf{0}, \mathbf{e}^*=\mathbf{0})$ acceptance, $\mathbf{e}^*-\mathbf{h}^*=\mathbf{0}$ extraction failure and cross-ring zero-padding framing alongside \SFLH{}'s ring-bound guards. Module~3 proves empty-complement crash $R_{\mathrm{sub}} \setminus R_{\mathbf{w}} = \emptyset$ on line~692, Case-1 index mismatch on line~665, $30.47\,\mathrm{MB}$ GPV key bounds and rerandomized unbounded-ring MSIS extraction. Module~4 proves $8$-digit base-$16$ coverage ($2.29 \times 10^9 > (q-1)/2$), Module-MP12 cancellation, $\Delta_{\mathrm{TV}} = 0$ split-box bijection, $9.14\times$ wrap-free depth-$7$ margin and $952\,200\times$ secret-key compression. Cold compilation with \texttt{-DwarningAsError=true} and \texttt{\#print axioms} confirms zero \texttt{sorryAx}.
+
+\textbf{Native C11 Benchmarks.} We evaluated \LH{} and \SFLH{} in standalone C11 on an x86-64 workstation (AMD Ryzen Threadripper 7960X, Clang~22.0 \texttt{-O3}) across $1000$ randomized trials (Table~\ref{tab:comp} and Fig.~\ref{fig:eval}). On \LH{}, low-weight \textsf{HR-Sign} and overlapping \textsf{Combine} verify in $0/1000$ trials. Zero-key $\mathbf{m}^* = \mathbf{0}$ Type-1 forgery, cross-ring zero-padding framing and line-692 subring crashes all trigger in $1000/1000$ trials. On \SFLH{} ($\ell = 4$), $1000/1000$ single signatures ($6.917\,\mathrm{ms}$, mean $6.73$ tries) and $1000/1000$ overlapping \textsf{Combine} outputs ($0.179\,\mathrm{ms}$) verify in $1.240\,\mathrm{ms}$. Forgery and framing attacks drop to $0/1000$ while full-key-exposure anonymity matches coin flips ($\mathsf{Adv} = 0.024$). Scaling across $\ell \in \{4, 8, 16, 32\}$ verifies $100\%$ of signatures in $1.327$, $2.477$, $4.979$ and $9.891\,\mathrm{ms}$.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We showed that \LH{}~\cite{guo2025lhrs} fails honest verification on low-weight messages and overlapping combinations ($0/1000$). It also admits $100\%$ zero-key $\mathbf{m}^* = \mathbf{0}$ forgery, cross-ring framing and subring reduction crashes in Theorem~11. Our Module-MP12 repair \SFLH{} restores exact homomorphic completeness, $\Delta_{\mathrm{TV}} = 0$ anonymity and unbounded polynomial ring scaling with $952\,200\times$ smaller secret keys and twenty-eight Lean~4.31.0 theorems.
+
+\textbf{Preliminary Work Notice.} This document is an unrefereed preliminary working draft released strictly ``AS IS'' for academic verification. All intellectual property and credit for external schemes remain exclusively with their original authors.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
